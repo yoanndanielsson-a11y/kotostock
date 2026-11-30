@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101b35">
+<title>Boutique — KotoStock</title>
+<style>
+:root{
+  --primary:#315efb;--dark:#101b35;--text:#202b40;--muted:#718096;
+  --bg:#f3f6fc;--border:#e7ebf3;--green:#159b68;--red:#df4545;
+  --shadow:0 12px 35px rgba(28,45,85,.08)
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+header.hero{background:linear-gradient(120deg,#101b35,#1d3a7a);color:#fff;padding:38px 20px}
+.wrap{max-width:1100px;margin:auto;padding:0 20px}
+.hero .wrap{padding:0}
+.hero h1{margin:0 0 8px;font-size:30px}
+.hero p{margin:0 0 14px;color:#dce5ff;line-height:1.6;max-width:640px}
+.hero-meta{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px;color:#cfdcff}
+.wa-btn{display:inline-block;background:#1fa855;color:#fff;text-decoration:none;font-weight:bold;
+  padding:10px 16px;border-radius:10px;font-size:14px}
+.wa-btn:hover{background:#178a45}
+main.wrap{padding-top:24px;padding-bottom:50px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.chip{border:1px solid var(--border);background:#fff;border-radius:20px;padding:8px 14px;
+  font:inherit;font-size:13px;cursor:pointer;color:var(--text)}
+.chip.active{background:var(--primary);border-color:var(--primary);color:#fff}
+.search{width:100%;padding:13px 14px;border:1px solid var(--border);border-radius:10px;
+  font:inherit;margin-bottom:14px;outline:none;background:#fff}
+.search:focus{border-color:var(--primary)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.card{background:#fff;border-radius:16px;box-shadow:var(--shadow);border:1px solid #edf0f6;
+  overflow:hidden;display:flex;flex-direction:column}
+.ph{height:150px;background:linear-gradient(135deg,#eaf0ff,#f6f8ff);display:grid;place-items:center;
+  font-size:44px}
+.card-body{padding:16px;display:flex;flex-direction:column;gap:8px;flex:1}
+.cat{font-size:11px;font-weight:bold;color:var(--primary);text-transform:uppercase;letter-spacing:.5px}
+.card h3{margin:0;font-size:16px}
+.desc{font-size:13px;color:#4a5670;line-height:1.5;margin:0;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.price{font-size:18px;font-weight:bold;margin-top:auto}
+.stock{font-size:12px;font-weight:bold}
+.stock.ok{color:var(--green)}
+.stock.out{color:var(--red)}
+.empty,.state{text-align:center;padding:60px 20px;color:var(--muted)}
+footer{text-align:center;padding:24px;font-size:12px;color:var(--muted)}
+footer a{color:var(--primary);text-decoration:none}
+</style>
+</head>
+<body>
+
+<div id="loading" class="state">Chargement de la boutique...</div>
+<div id="notFound" class="state hidden">
+  <h2>Boutique introuvable</h2>
+  <p id="notFoundMsg">Cette adresse n'existe pas ou la boutique est indisponible.</p>
+</div>
+
+<div id="shopView" class="hidden">
+  <header class="hero">
+    <div class="wrap">
+      <h1 id="shopName"></h1>
+      <p id="shopDesc"></p>
+      <div class="hero-meta">
+        <span id="shopCity"></span>
+        <a id="shopWa" class="wa-btn hidden" target="_blank" rel="noopener">Contacter sur WhatsApp</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <input id="search" class="search" placeholder="Rechercher un produit...">
+    <div id="filters" class="filters"></div>
+    <div id="grid" class="grid"></div>
+  </main>
+
+  <footer>Boutique propulsée par <a href="/">KotoStock</a></footer>
+</div>
+
+<script>
+"use strict";
+
+const CATEGORY_LABELS={
+  vetements:"Vêtements",chaussures:"Chaussures",accessoires:"Accessoires",beaute:"Beauté",
+  maison:"Maison",electronique:"Électronique",telephones:"Téléphones",sport:"Sport",
+  enfants:"Enfants",papeterie:"Papeterie"
+};
+const CATEGORY_ICONS={
+  vetements:"👕",chaussures:"👟",accessoires:"👜",beaute:"💄",maison:"🏠",
+  electronique:"🔌",telephones:"📱",sport:"⚽",enfants:"🧸",papeterie:"✏️"
+};
+
+let products=[];
+let activeCategory="";
+let shopInfo=null;
+
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+})[c]);
+
+const money=v=>new Intl.NumberFormat("fr-FR").format(Number(v||0))+" FCFA";
+
+function getSlug(){
+  const match=location.pathname.match(/^\/b\/([a-z0-9-]+)\/?$/i);
+  if(match)return match[1].toLowerCase();
+  return (new URLSearchParams(location.search).get("slug")||"").toLowerCase();
+}
+
+function showNotFound(message){
+  document.getElementById("loading").classList.add("hidden");
+  document.getElementById("shopView").classList.add("hidden");
+  if(message)document.getElementById("notFoundMsg").textContent=message;
+  document.getElementById("notFound").classList.remove("hidden");
+}
+
+async function init(){
+  const slug=getSlug();
+  if(!slug){showNotFound();return;}
+
+  try{
+    const res=await fetch("/api/public-shop?slug="+encodeURIComponent(slug));
+    const data=await res.json();
+
+    if(!res.ok||!data.success){
+      showNotFound(data.message);
+      return;
+    }
+
+    shopInfo=data.shop;
+    products=data.products||[];
+    renderHeader();
+    renderFilters();
+    renderProducts();
+
+    document.getElementById("loading").classList.add("hidden");
+    document.getElementById("shopView").classList.remove("hidden");
+  }catch(error){
+    showNotFound("Impossible de charger la boutique. Réessayez plus tard.");
+  }
+}
+
+function renderHeader(){
+  document.title=shopInfo.name+" — KotoStock";
+  document.getElementById("shopName").textContent=shopInfo.name;
+  document.getElementById("shopDesc").textContent=shopInfo.description||"";
+  document.getElementById("shopCity").textContent=shopInfo.city?"📍 "+shopInfo.city:"";
+
+  const phone=String(shopInfo.contact_phone||"").replace(/\D/g,"");
+  const wa=document.getElementById("shopWa");
+
+  if(phone.length>=8){
+    wa.href="https://wa.me/"+phone+"?text="+encodeURIComponent("Bonjour, je visite votre boutique "+shopInfo.name+".");
+    wa.classList.remove("hidden");
+  }
+}
+
+function renderFilters(){
+  const cats=[...new Set(products.map(p=>p.category).filter(Boolean))];
+  const box=document.getElementById("filters");
+
+  if(cats.length<2){box.innerHTML="";return;}
+
+  box.innerHTML=
+    '<button class="chip active" data-cat="">Tout</button>'+
+    cats.map(c=>`<button class="chip" data-cat="${esc(c)}">${esc(CATEGORY_LABELS[c]||c)}</button>`).join("");
+
+  box.querySelectorAll(".chip").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      activeCategory=btn.dataset.cat;
+      box.querySelectorAll(".chip").forEach(b=>b.classList.toggle("active",b===btn));
+      renderProducts();
+    });
+  });
+}
+
+function renderProducts(){
+  const q=document.getElementById("search").value.trim().toLowerCase();
+  const grid=document.getElementById("grid");
+
+  const list=products.filter(p=>{
+    const matchCat=!activeCategory||p.category===activeCategory;
+    const matchText=!q||String(p.name||"").toLowerCase().includes(q);
+    return matchCat&&matchText;
+  });
+
+  if(!list.length){
+    grid.innerHTML='<div class="empty" style="grid-column:1/-1">Aucun produit pour le moment.</div>';
+    return;
+  }
+
+  grid.innerHTML=list.map(p=>`
+    <article class="card">
+      <div class="ph">${CATEGORY_ICONS[p.category]||"🛍"}</div>
+      <div class="card-body">
+        <span class="cat">${esc(CATEGORY_LABELS[p.category]||"")}</span>
+        <h3>${esc(p.name)}</h3>
+        <p class="desc">${esc(p.description||"")}</p>
+        <div class="price">${money(p.price)}</div>
+        <span class="stock ${p.in_stock?"ok":"out"}">${p.in_stock?"En stock":"Épuisé"}</span>
+      </div>
+    </article>
+  `).join("");
+}
+
+document.getElementById("search").addEventListener("input",renderProducts);
+
+init();
+</script>
+</body>
+</html>
