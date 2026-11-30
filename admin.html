@@ -14,17 +14,18 @@ h1{font-size:24px;margin:0 0 6px}
 .card{background:#fff;border-radius:16px;padding:22px;box-shadow:0 12px 35px rgba(28,45,85,.08);border:1px solid #edf0f6}
 .login{max-width:420px;margin:12vh auto}
 input{width:100%;padding:13px 14px;border:1px solid #e7ebf3;border-radius:10px;font:inherit;margin:12px 0}
-button{border:0;border-radius:10px;padding:13px 18px;background:#315efb;color:#fff;font-weight:bold;font:inherit;font-weight:bold;cursor:pointer}
-button:disabled{opacity:.55}
+button{border:0;border-radius:10px;padding:13px 18px;background:#315efb;color:#fff;font:inherit;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}
 .err{color:#df4545;font-size:13px;margin-top:10px;min-height:18px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:18px}
 .stat b{display:block;font-size:26px;margin-top:6px}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .toolbar input{margin:0;flex:1;min-width:200px}
-.toolbar button.alt{background:#eef1f7;color:#53617a}
+button.alt{background:#eef1f7;color:#53617a}
+button.small{padding:8px 12px;font-size:12px}
 .table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:820px}
+table{width:100%;border-collapse:collapse;min-width:900px}
 th{text-align:left;padding:12px;background:#f7f9fd;color:#77839a;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
 td{padding:13px 12px;border-bottom:1px solid #edf0f5;font-size:13px}
 .tag{display:inline-block;padding:4px 9px;border-radius:20px;font-size:11px;font-weight:bold;background:#edf2ff;color:#315efb}
@@ -32,6 +33,16 @@ td{padding:13px 12px;border-bottom:1px solid #edf0f5;font-size:13px}
 .tag.wait{background:#eef1f7;color:#53617a}
 .tag.end{background:#ffebeb;color:#d33e3e}
 .hidden{display:none}
+.modal{position:fixed;inset:0;background:#101b3580;z-index:50;display:flex;align-items:center;justify-content:center;padding:18px}
+.modal-card{background:#fff;width:100%;max-width:440px;padding:24px;border-radius:18px;box-shadow:0 20px 70px #0003}
+.modal-card h3{margin:0 0 6px}
+.choice{display:block;width:100%;text-align:left;margin-top:10px;background:#f0f4ff;color:#202b40;border:1px solid #d5e0ff;padding:14px}
+.choice small{display:block;font-weight:normal;color:#718096;margin-top:4px}
+.choice:hover{background:#e4ecff}
+.warn{background:#fff8ed;color:#8a5a0b;font-size:12px;line-height:1.6;padding:10px 12px;border-radius:10px;margin-top:12px}
+.msg{font-size:13px;margin-top:12px;min-height:18px}
+.msg.ok{color:#159b68}
+.msg.bad{color:#df4545}
 </style>
 </head>
 <body>
@@ -52,7 +63,7 @@ td{padding:13px 12px;border-bottom:1px solid #edf0f5;font-size:13px}
     </div>
     <div>
       <button id="refreshBtn">Actualiser</button>
-      <button id="logoutBtn" style="background:#eef1f7;color:#53617a">Quitter</button>
+      <button id="logoutBtn" class="alt">Quitter</button>
     </div>
   </div>
 
@@ -73,7 +84,7 @@ td{padding:13px 12px;border-bottom:1px solid #edf0f5;font-size:13px}
         <thead>
           <tr>
             <th>Identifiant</th><th>Nom</th><th>Inscrit le</th>
-            <th>Statut</th><th>Fin d'essai</th><th>Produits</th><th>Ventes</th>
+            <th>Statut</th><th>Fin d'essai</th><th>Produits</th><th>Ventes</th><th>Action</th>
           </tr>
         </thead>
         <tbody id="rows"></tbody>
@@ -82,11 +93,36 @@ td{padding:13px 12px;border-bottom:1px solid #edf0f5;font-size:13px}
   </div>
 </div>
 
+<!-- FENÊTRE : RÉINITIALISER L'ESSAI -->
+<div id="trialModal" class="modal hidden">
+  <div class="modal-card">
+    <h3>Réinitialiser l'essai</h3>
+    <p class="muted" id="trialTarget"></p>
+
+    <button class="choice" data-mode="restart">
+      Relancer 3 jours maintenant
+      <small>Le décompte repart immédiatement pour 3 jours.</small>
+    </button>
+    <button class="choice" data-mode="pending">
+      Remettre en attente
+      <small>Le décompte redémarrera au prochain produit ajouté.</small>
+    </button>
+
+    <div class="warn">
+      Cette action remet le statut sur « essai ». Si ce client a un abonnement payant actif, il sera écrasé.
+    </div>
+
+    <div id="trialMsg" class="msg"></div>
+    <button class="alt" style="width:100%;margin-top:12px" id="trialClose">Fermer</button>
+  </div>
+</div>
+
 <script>
 "use strict";
 
 let adminKey="";
 let users=[];
+let targetId="";
 
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({
   "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
@@ -118,10 +154,10 @@ function statusOf(u){
 }
 
 const LABELS={
-  wait:['<span class="tag wait">Essai non démarré</span>'],
-  trial:['<span class="tag">Essai en cours</span>'],
-  active:['<span class="tag ok">Abonné actif</span>'],
-  end:['<span class="tag end">Terminé</span>']
+  wait:'<span class="tag wait">Essai non démarré</span>',
+  trial:'<span class="tag">Essai en cours</span>',
+  active:'<span class="tag ok">Abonné actif</span>',
+  end:'<span class="tag end">Terminé</span>'
 };
 
 async function load(){
@@ -162,7 +198,7 @@ function render(){
   const body=document.getElementById("rows");
 
   if(!list.length){
-    body.innerHTML='<tr><td colspan="7" style="text-align:center;padding:30px;color:#718096">Aucun utilisateur.</td></tr>';
+    body.innerHTML='<tr><td colspan="8" style="text-align:center;padding:30px;color:#718096">Aucun utilisateur.</td></tr>';
     return;
   }
 
@@ -171,17 +207,17 @@ function render(){
       <td><strong>${esc(u.public_id||"—")}</strong></td>
       <td>${esc((u.first_name||"")+" "+(u.last_name||""))}</td>
       <td>${esc(fmt(u.created_at))}</td>
-      <td>${LABELS[statusOf(u)][0]}</td>
+      <td>${LABELS[statusOf(u)]}</td>
       <td>${esc(u.status==="trial"?fmt(u.trial_ends_at):fmt(u.expires_at))}</td>
       <td>${Number(u.nb_produits||0)}</td>
       <td>${Number(u.nb_ventes||0)}</td>
+      <td>${u.public_id?`<button class="small alt" data-trial="${esc(u.public_id)}" data-name="${esc((u.first_name||"")+" "+(u.last_name||""))}">Essai</button>`:""}</td>
     </tr>
   `).join("");
 }
 
 function csvCell(v){
   let s=String(v??"");
-  // Empêche l'exécution de formules si le fichier est ouvert dans Excel
   if(/^[=+\-@]/.test(s))s="'"+s;
   return '"'+s.replace(/"/g,'""')+'"';
 }
@@ -205,6 +241,69 @@ function exportCsv(){
   URL.revokeObjectURL(a.href);
 }
 
+/* RÉINITIALISATION DE L'ESSAI */
+function openTrialModal(publicId,name){
+  targetId=publicId;
+  document.getElementById("trialTarget").textContent=name.trim()+" — "+publicId;
+  const msg=document.getElementById("trialMsg");
+  msg.textContent="";
+  msg.className="msg";
+  document.querySelectorAll("#trialModal .choice").forEach(b=>b.disabled=false);
+  document.getElementById("trialModal").classList.remove("hidden");
+}
+
+function closeTrialModal(){
+  document.getElementById("trialModal").classList.add("hidden");
+  targetId="";
+}
+
+async function resetTrial(mode){
+  const msg=document.getElementById("trialMsg");
+  const buttons=document.querySelectorAll("#trialModal .choice");
+  buttons.forEach(b=>b.disabled=true);
+  msg.className="msg";
+  msg.textContent="En cours...";
+
+  try{
+    const res=await fetch("/api/admin-reset-trial",{
+      method:"POST",
+      credentials:"include",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({key:adminKey,public_id:targetId,mode})
+    });
+
+    let data={};
+    try{data=await res.json()}catch(e){}
+
+    if(!res.ok||data.success===false){
+      throw new Error(data.message||"Erreur.");
+    }
+
+    msg.className="msg ok";
+    msg.textContent=data.message;
+    await load();
+  }catch(error){
+    msg.className="msg bad";
+    msg.textContent=error.message;
+    buttons.forEach(b=>b.disabled=false);
+  }
+}
+
+document.getElementById("rows").addEventListener("click",e=>{
+  const btn=e.target.closest("[data-trial]");
+  if(btn)openTrialModal(btn.dataset.trial,btn.dataset.name||"");
+});
+
+document.querySelectorAll("#trialModal .choice").forEach(b=>{
+  b.addEventListener("click",()=>resetTrial(b.dataset.mode));
+});
+
+document.getElementById("trialClose").addEventListener("click",closeTrialModal);
+document.getElementById("trialModal").addEventListener("click",e=>{
+  if(e.target.id==="trialModal")closeTrialModal();
+});
+
+/* CONNEXION ADMIN */
 document.getElementById("loginBtn").addEventListener("click",async()=>{
   const btn=document.getElementById("loginBtn");
   const err=document.getElementById("loginErr");
