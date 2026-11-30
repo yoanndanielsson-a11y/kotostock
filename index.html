@@ -143,7 +143,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .toolbar input,.toolbar select{border:1px solid var(--border);padding:11px 13px;border-radius:9px;background:white;outline:none}
 .toolbar input{flex:1;min-width:180px}
 .table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:820px}
+table{width:100%;border-collapse:collapse;min-width:900px}
 th{text-align:left;padding:13px 12px;background:#f7f9fd;color:#77839a;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
 td{padding:14px 12px;border-bottom:1px solid #edf0f5;font-size:13px}
 tbody tr:hover{background:#fafbff}
@@ -151,10 +151,25 @@ tbody tr:hover{background:#fafbff}
 .tag{display:inline-block;padding:5px 9px;border-radius:20px;font-size:11px;font-weight:bold;background:#edf2ff;color:#315efb}
 .tag.low{background:#fff2df;color:#c17b15}
 .tag.out{background:#ffebeb;color:#d33e3e}
+.tag.ok{background:#e8f8f1;color:#138356}
 .actions{display:flex;gap:7px}
 .icon-btn{border:0;background:#f0f3fa;padding:8px 9px;border-radius:8px;color:#52617b}
 .icon-btn.delete{color:var(--red)}
 .empty{text-align:center;padding:35px;color:var(--muted);font-size:13px}
+
+/* MA BOUTIQUE EN LIGNE */
+.shop-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.slug-row{display:flex;align-items:center;border:1px solid var(--border);border-radius:10px;background:#fff;overflow:hidden}
+.slug-row:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px #315efb18}
+.slug-row span{padding:13px 0 13px 14px;color:var(--muted);font-size:13px;white-space:nowrap}
+.slug-row input{border:0!important;box-shadow:none!important;padding-left:4px}
+.link-box{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 14px;border-radius:10px;background:#f0f4ff;border:1px dashed #b9c9ff;font-size:13px;word-break:break-all;margin-bottom:16px}
+.link-box button{border:0;background:var(--primary);color:white;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:bold}
+.note-box{padding:12px 14px;border-radius:10px;background:#fff8ed;color:#8a5a0b;font-size:12px;line-height:1.6;margin-bottom:16px}
+.online-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px}
+.online-item small{display:block;color:var(--muted);margin-top:3px}
+.check-row{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5;margin:6px 0 4px}
+.check-row input{width:auto;margin-top:3px}
 
 /* BOUTON D'AIDE FLOTTANT */
 .help-fab{
@@ -192,6 +207,7 @@ tbody tr:hover{background:#fafbff}
 @media(max-width:1050px){
   .stats-grid{grid-template-columns:repeat(2,1fr)}
   .dashboard-grid{grid-template-columns:1fr}
+  .shop-grid{grid-template-columns:1fr}
 }
 @media(max-width:760px){
   .auth-page{grid-template-columns:1fr}
@@ -308,6 +324,9 @@ tbody tr:hover{background:#fafbff}
     <button class="nav-btn" data-page="sales" onclick="navigate('sales')">
       <span class="nav-icon">▧</span> Ventes
     </button>
+    <button class="nav-btn" data-page="shop" onclick="navigate('shop')">
+      <span class="nav-icon">🛍</span> Ma boutique en ligne
+    </button>
 
     <div class="sidebar-bottom">
       <div class="nav-label">COMPTE</div>
@@ -400,7 +419,7 @@ tbody tr:hover{background:#fafbff}
               <button class="quick-btn" onclick="openProductModal()"><span>＋</span>Ajouter un produit</button>
               <button class="quick-btn" onclick="openSaleModal()"><span>🧾</span>Enregistrer une vente</button>
               <button class="quick-btn" onclick="navigate('products')"><span>📦</span>Voir le stock</button>
-              <button class="quick-btn" onclick="navigate('sales')"><span>📊</span>Historique des ventes</button>
+              <button class="quick-btn" onclick="navigate('shop')"><span>🛍</span>Ma boutique en ligne</button>
             </div>
           </div>
         </div>
@@ -442,7 +461,7 @@ tbody tr:hover{background:#fafbff}
               <thead>
                 <tr>
                   <th>Produit</th><th>Catégorie</th><th>Prix d'achat</th><th>Prix de vente</th>
-                  <th>Marge / unité</th><th>Quantité</th><th>État du stock</th><th>Actions</th>
+                  <th>Marge / unité</th><th>Quantité</th><th>État du stock</th><th>En ligne</th><th>Actions</th>
                 </tr>
               </thead>
               <tbody id="productsTable"></tbody>
@@ -478,6 +497,72 @@ tbody tr:hover{background:#fafbff}
           </div>
         </div>
       </section>
+
+      <!-- MA BOUTIQUE EN LIGNE -->
+      <section id="shopPage" class="hidden">
+        <div class="page-heading">
+          <div>
+            <h1>Ma boutique en ligne</h1>
+            <p>Choisissez l'adresse de votre boutique et publiez vos produits physiques.</p>
+          </div>
+        </div>
+
+        <div class="shop-grid">
+          <div class="panel">
+            <div class="panel-head"><h3>Informations de la boutique</h3></div>
+
+            <div id="shopLinkBox" class="link-box hidden">
+              <span id="shopLinkText"></span>
+              <button type="button" onclick="copyShopLink()">Copier</button>
+            </div>
+
+            <form id="shopForm">
+              <div class="field">
+                <label>Nom de la boutique</label>
+                <input id="shopName" required maxlength="80" placeholder="Ex : Boutique de Yoann">
+              </div>
+              <div class="field">
+                <label>Adresse de la boutique</label>
+                <div class="slug-row">
+                  <span id="slugPrefix">/b/</span>
+                  <input id="shopSlug" required maxlength="40" placeholder="ma-boutique" autocomplete="off">
+                </div>
+                <small class="muted">3 à 40 caractères : lettres minuscules, chiffres et tirets.</small>
+              </div>
+              <div class="field">
+                <label>Description</label>
+                <textarea id="shopDescription" maxlength="500" placeholder="Présentez votre boutique en quelques phrases..."></textarea>
+              </div>
+              <div class="field">
+                <label>Ville</label>
+                <input id="shopCity" maxlength="80" placeholder="Ex : Cotonou">
+              </div>
+              <div class="field">
+                <label>Numéro de contact (WhatsApp)</label>
+                <input id="shopPhone" maxlength="20" placeholder="Ex : 22901XXXXXXXX">
+              </div>
+              <div id="shopFormMessage" class="message"></div>
+              <button type="submit" class="primary-btn" id="saveShopBtn">Enregistrer la boutique</button>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><h3>Produits publiés en ligne</h3></div>
+
+            <div class="note-box">
+              Seuls les <strong>produits physiques non alimentaires</strong> peuvent être vendus en ligne
+              (vêtements, accessoires, beauté, électronique, etc.). Les aliments et boissons sont interdits.
+              Pour publier un produit, allez dans « Produits & stocks » et cliquez sur 🌐.
+            </div>
+
+            <div id="onlineList"></div>
+
+            <p class="muted small" style="margin-top:14px">
+              La page publique où vos clients pourront voir vos produits et commander arrive à l'étape suivante.
+            </p>
+          </div>
+        </div>
+      </section>
     </div>
   </main>
 
@@ -494,8 +579,8 @@ tbody tr:hover{background:#fafbff}
     </div>
     <form id="productForm">
       <input id="productId" type="hidden">
-      <div class="field"><label>Nom du produit</label><input id="productName" required placeholder="Ex : Riz, huile, savon..."></div>
-      <div class="field"><label>Catégorie</label><input id="productCategory" placeholder="Ex : Alimentation"></div>
+      <div class="field"><label>Nom du produit</label><input id="productName" required placeholder="Ex : T-shirt, sac, chargeur..."></div>
+      <div class="field"><label>Catégorie</label><input id="productCategory" placeholder="Ex : Vêtements"></div>
       <div class="field"><label>Prix d'achat (FCFA)</label><input id="productPurchase" type="number" min="0" step="1" placeholder="Ce que le produit vous coûte"></div>
       <div class="field"><label>Prix de vente (FCFA)</label><input id="productPrice" type="number" min="0" step="1" required></div>
       <div class="field"><label>Quantité en stock</label><input id="productQuantity" type="number" min="0" step="1" required></div>
@@ -503,6 +588,54 @@ tbody tr:hover{background:#fafbff}
       <div class="modal-actions">
         <button type="button" class="secondary-btn" onclick="closeModal('productModal')">Annuler</button>
         <button type="submit" class="primary-btn" id="saveProductBtn">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL PUBLICATION EN LIGNE -->
+<div id="publishModal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>🌐 Publier en ligne</h3>
+      <button class="close-btn" onclick="closeModal('publishModal')">✕</button>
+    </div>
+    <form id="publishForm">
+      <input id="publishId" type="hidden">
+      <p class="muted small" id="publishProductName" style="font-weight:bold;font-size:14px;color:#202b40"></p>
+
+      <div class="field">
+        <label>Catégorie en ligne</label>
+        <select id="publishCategory" required>
+          <option value="">Choisir une catégorie</option>
+          <option value="vetements">Vêtements</option>
+          <option value="chaussures">Chaussures</option>
+          <option value="accessoires">Accessoires</option>
+          <option value="beaute">Beauté</option>
+          <option value="maison">Maison</option>
+          <option value="electronique">Électronique</option>
+          <option value="telephones">Téléphones</option>
+          <option value="sport">Sport</option>
+          <option value="enfants">Enfants</option>
+          <option value="papeterie">Papeterie</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Description (10 à 1000 caractères)</label>
+        <textarea id="publishDescription" required minlength="10" maxlength="1000"
+                  placeholder="Décrivez le produit : matière, taille, couleur, état..."></textarea>
+      </div>
+
+      <label class="check-row">
+        <input id="publishNotFood" type="checkbox">
+        <span>Je confirme que ce produit n'est ni un aliment ni une boisson.</span>
+      </label>
+
+      <div id="publishFormMessage" class="form-message"></div>
+      <div class="modal-actions">
+        <button type="button" class="secondary-btn" onclick="closeModal('publishModal')">Annuler</button>
+        <button type="submit" class="primary-btn" id="savePublishBtn">Publier</button>
       </div>
     </form>
   </div>
@@ -592,8 +725,12 @@ tbody tr:hover{background:#fafbff}
         <p>Cliquez sur « Nouvelle vente », choisissez le produit et la quantité, puis validez. Le stock diminue automatiquement.</p>
       </details>
       <details>
+        <summary>Comment publier un produit en ligne ?</summary>
+        <p>Dans « Ma boutique en ligne », choisissez d'abord l'adresse de votre boutique. Ensuite, dans « Produits & stocks », cliquez sur 🌐 à côté du produit, choisissez sa catégorie et ajoutez une description. Les aliments et boissons sont interdits.</p>
+      </details>
+      <details>
         <summary>Pourquoi ne puis-je pas supprimer un produit ?</summary>
-        <p>Un produit déjà vendu ne peut pas être supprimé, afin de conserver l'historique de vos ventes. Vous pouvez mettre sa quantité à 0 pour le retirer de la vente.</p>
+        <p>Un produit déjà vendu ou commandé ne peut pas être supprimé, afin de conserver l'historique. Vous pouvez mettre sa quantité à 0 ou le retirer de la boutique en ligne.</p>
       </details>
       <details>
         <summary>À quoi sert « Réinitialiser les données » ?</summary>
@@ -617,6 +754,7 @@ let products=[];
 let sales=[];
 let dashboardData={};
 let currentPage="dashboard";
+let shopSettings=null;
 
 let refreshInProgress=false;
 let syncTimer=null;
@@ -636,6 +774,12 @@ function getProductQuantity(product){return Number(product.quantity??0)}
 function getProductName(product){return product.name??"Produit sans nom"}
 function getSaleTotal(sale){return Number(sale.total??sale.amount??0)}
 function getSaleProductName(sale){return sale.product_name??sale.productName??"Produit"}
+
+const ONLINE_CATEGORIES={
+  vetements:"Vêtements",chaussures:"Chaussures",accessoires:"Accessoires",beaute:"Beauté",
+  maison:"Maison",electronique:"Électronique",telephones:"Téléphones",sport:"Sport",
+  enfants:"Enfants",papeterie:"Papeterie"
+};
 
 function formatDate(value){
   if(!value)return "Date inconnue";
@@ -775,6 +919,7 @@ async function logout(){
   currentUser=null;
   currentShop=null;
   currentSubscription=null;
+  shopSettings=null;
   products=[];
   sales=[];
   dashboardData={};
@@ -805,6 +950,7 @@ async function loadApplication(){
   currentUser=me.user||{};
   currentShop=me.shop||{};
   currentSubscription=me.subscription||{};
+  shopSettings=null;
 
   document.getElementById("authPage").classList.add("hidden");
   document.getElementById("appPage").classList.remove("hidden");
@@ -863,7 +1009,7 @@ async function refreshData(){
 
 /* SYNCHRONISATION ENTRE APPAREILS */
 function hasOpenModal(){
-  return ["productModal","saleModal","codeModal","supportModal"].some(id=>
+  return ["productModal","saleModal","codeModal","supportModal","publishModal"].some(id=>
     !document.getElementById(id).classList.contains("hidden")
   );
 }
@@ -1033,7 +1179,7 @@ function tickCountdown(){
 /* NAVIGATION */
 function navigate(page){
   currentPage=page;
-  const pages=["dashboard","products","sales"];
+  const pages=["dashboard","products","sales","shop"];
 
   pages.forEach(name=>{
     document.getElementById(name+"Page").classList.toggle("hidden",name!==page);
@@ -1046,7 +1192,8 @@ function navigate(page){
   const titles={
     dashboard:"Tableau de bord",
     products:"Produits & stocks",
-    sales:"Historique des ventes"
+    sales:"Historique des ventes",
+    shop:"Ma boutique en ligne"
   };
 
   document.getElementById("topTitle").textContent=titles[page];
@@ -1054,6 +1201,7 @@ function navigate(page){
 
   if(page==="products")renderProducts();
   if(page==="sales")renderSales();
+  if(page==="shop")loadShopPage();
 }
 
 function toggleSidebar(){
@@ -1067,6 +1215,7 @@ function renderAll(){
   renderSales();
   updateCategoryFilter();
   updateSaleProductOptions();
+  if(currentPage==="shop")renderOnlineList();
 }
 
 function renderDashboard(){
@@ -1168,11 +1317,13 @@ function renderProducts(){
   });
 
   if(!filtered.length){
-    body.innerHTML='<tr><td colspan="8" class="empty">Aucun produit trouvé.</td></tr>';
+    body.innerHTML='<tr><td colspan="9" class="empty">Aucun produit trouvé.</td></tr>';
     return;
   }
 
-  body.innerHTML=filtered.map(p=>`
+  body.innerHTML=filtered.map(p=>{
+    const online=Number(p.is_online)===1;
+    return `
     <tr>
       <td class="product-name">${escapeHTML(getProductName(p))}</td>
       <td>${escapeHTML(p.category||"Non classé")}</td>
@@ -1181,14 +1332,18 @@ function renderProducts(){
       <td>${marginCell(p)}</td>
       <td><strong>${getProductQuantity(p)}</strong></td>
       <td>${stockStatus(getProductQuantity(p))}</td>
+      <td>${online?'<span class="tag ok">En ligne</span>':'<span class="muted small">Hors ligne</span>'}</td>
       <td>
         <div class="actions">
+          ${online
+            ?`<button class="icon-btn" title="Retirer de la boutique en ligne" onclick="unpublishProduct(${Number(p.id)})">⤓</button>`
+            :`<button class="icon-btn" title="Publier en ligne" onclick="openPublishModal(${Number(p.id)})">🌐</button>`}
           <button class="icon-btn" title="Modifier" onclick="editProduct(${Number(p.id)})">✎</button>
           <button class="icon-btn delete" title="Supprimer" onclick="deleteProduct(${Number(p.id)})">✕</button>
         </div>
       </td>
-    </tr>
-  `).join("");
+    </tr>`;
+  }).join("");
 }
 
 function updateCategoryFilter(){
@@ -1275,6 +1430,175 @@ async function deleteProduct(id){
     alert(error.message);
   }
 }
+
+/* PUBLICATION EN LIGNE */
+function openPublishModal(id){
+  const product=products.find(p=>Number(p.id)===Number(id));
+  if(!product)return;
+
+  document.getElementById("publishForm").reset();
+  document.getElementById("publishFormMessage").textContent="";
+  document.getElementById("publishId").value=product.id;
+  document.getElementById("publishProductName").textContent=getProductName(product)+" — "+money(getProductPrice(product));
+  document.getElementById("publishCategory").value=product.online_category||"";
+  document.getElementById("publishDescription").value=product.description||"";
+  document.getElementById("publishModal").classList.remove("hidden");
+}
+
+document.getElementById("publishForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+
+  const message=document.getElementById("publishFormMessage");
+  const id=Number(document.getElementById("publishId").value);
+  const category=document.getElementById("publishCategory").value;
+  const description=document.getElementById("publishDescription").value.trim();
+  const notFood=document.getElementById("publishNotFood").checked;
+
+  if(!category){message.textContent="Choisissez une catégorie.";return;}
+  if(description.length<10){message.textContent="La description doit contenir au moins 10 caractères.";return;}
+  if(!notFood){message.textContent="Vous devez confirmer que ce produit n'est ni un aliment ni une boisson.";return;}
+
+  const button=document.getElementById("savePublishBtn");
+  button.disabled=true;
+  button.textContent="Publication...";
+
+  try{
+    await apiRequest("/online-products",{
+      method:"PUT",
+      body:JSON.stringify({id,is_online:true,online_category:category,description,not_food:true})
+    });
+    closeModal("publishModal");
+    await refreshData();
+  }catch(error){
+    message.textContent=error.message;
+  }finally{
+    button.disabled=false;
+    button.textContent="Publier";
+  }
+});
+
+async function unpublishProduct(id){
+  const product=products.find(p=>Number(p.id)===Number(id));
+  if(!product)return;
+  if(!confirm("Retirer « "+getProductName(product)+" » de la boutique en ligne ?"))return;
+
+  try{
+    await apiRequest("/online-products",{
+      method:"PUT",
+      body:JSON.stringify({id:Number(id),is_online:false})
+    });
+    await refreshData();
+  }catch(error){
+    alert(error.message);
+  }
+}
+
+/* MA BOUTIQUE EN LIGNE */
+async function loadShopPage(){
+  document.getElementById("slugPrefix").textContent=location.host+"/b/";
+  renderOnlineList();
+
+  try{
+    const data=await apiRequest("/shop-settings");
+    shopSettings=data.shop||{};
+  }catch(error){
+    showMessage("shopFormMessage",error.message);
+    return;
+  }
+
+  document.getElementById("shopName").value=shopSettings.name||"";
+  document.getElementById("shopSlug").value=shopSettings.slug||"";
+  document.getElementById("shopDescription").value=shopSettings.description||"";
+  document.getElementById("shopCity").value=shopSettings.city||"";
+  document.getElementById("shopPhone").value=shopSettings.contact_phone||"";
+  updateShopLink();
+}
+
+function shopUrl(){
+  return shopSettings?.slug?location.origin+"/b/"+shopSettings.slug:"";
+}
+
+function updateShopLink(){
+  const box=document.getElementById("shopLinkBox");
+  const url=shopUrl();
+
+  if(!url){
+    box.classList.add("hidden");
+    return;
+  }
+
+  document.getElementById("shopLinkText").textContent=url;
+  box.classList.remove("hidden");
+}
+
+async function copyShopLink(){
+  const url=shopUrl();
+  if(!url)return;
+
+  try{
+    await navigator.clipboard.writeText(url);
+    alert("Lien copié.");
+  }catch(error){
+    prompt("Copiez ce lien :",url);
+  }
+}
+
+function renderOnlineList(){
+  const container=document.getElementById("onlineList");
+  const online=products.filter(p=>Number(p.is_online)===1);
+
+  if(!online.length){
+    container.innerHTML='<div class="empty">Aucun produit publié pour le moment.</div>';
+    return;
+  }
+
+  container.innerHTML=online.map(p=>`
+    <div class="online-item">
+      <div>
+        <strong>${escapeHTML(getProductName(p))}</strong>
+        <small>${escapeHTML(ONLINE_CATEGORIES[p.online_category]||"")} · ${money(getProductPrice(p))} · stock : ${getProductQuantity(p)}</small>
+      </div>
+      <button class="icon-btn" title="Retirer de la boutique en ligne" onclick="unpublishProduct(${Number(p.id)})">⤓</button>
+    </div>
+  `).join("");
+}
+
+document.getElementById("shopForm").addEventListener("submit",async event=>{
+  event.preventDefault();
+
+  const payload={
+    name:document.getElementById("shopName").value.trim(),
+    slug:document.getElementById("shopSlug").value.trim().toLowerCase(),
+    description:document.getElementById("shopDescription").value.trim(),
+    city:document.getElementById("shopCity").value.trim(),
+    contact_phone:document.getElementById("shopPhone").value.trim()
+  };
+
+  if(!payload.name){showMessage("shopFormMessage","Le nom de la boutique est obligatoire.");return;}
+  if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(payload.slug)||payload.slug.length<3){
+    showMessage("shopFormMessage","Adresse invalide : 3 caractères minimum, lettres minuscules, chiffres et tirets.");
+    return;
+  }
+
+  const button=document.getElementById("saveShopBtn");
+  button.disabled=true;
+  showMessage("shopFormMessage","Enregistrement...","success");
+
+  try{
+    const result=await apiRequest("/shop-settings",{
+      method:"PUT",
+      body:JSON.stringify(payload)
+    });
+    shopSettings={...(shopSettings||{}),...payload,slug:result.slug||payload.slug};
+    document.getElementById("shopSlug").value=shopSettings.slug;
+    updateShopLink();
+    showMessage("shopFormMessage","Boutique enregistrée.","success");
+  }catch(error){
+    showMessage("shopFormMessage",error.message);
+  }finally{
+    button.disabled=false;
+  }
+});
 
 /* VENTES */
 function updateSaleProductOptions(){
