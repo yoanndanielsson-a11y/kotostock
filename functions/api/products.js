@@ -175,6 +175,10 @@ export async function onRequestGet({ request, env }) {
         sale_price,
         purchase_price,
         quantity,
+        description,
+        image_key,
+        online_category,
+        is_online,
         created_at
       FROM products
       WHERE shop_id = ?
@@ -428,7 +432,7 @@ export async function onRequestPut({ request, env }) {
   }
 }
 
-// DELETE : supprimer un produit sans effacer son historique de ventes.
+// DELETE : supprimer un produit sans effacer son historique.
 export async function onRequestDelete({ request, env }) {
   try {
     if (!checkOrigin(request)) {
@@ -472,15 +476,16 @@ export async function onRequestDelete({ request, env }) {
       }, 400);
     }
 
-    // La suppression est refusée si une vente référence le produit.
+    // Refusé si une vente ou une commande en ligne référence le produit.
     const result = await env.DB.prepare(`
       DELETE FROM products
       WHERE id = ?
         AND shop_id = ?
         AND NOT EXISTS (
-          SELECT 1
-          FROM sales
-          WHERE sales.product_id = products.id
+          SELECT 1 FROM sales WHERE sales.product_id = products.id
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM order_items WHERE order_items.product_id = products.id
         )
     `)
       .bind(id, user.shop_id)
@@ -505,7 +510,7 @@ export async function onRequestDelete({ request, env }) {
 
       return json({
         success: false,
-        message: "Ce produit possède déjà des ventes. Il ne peut pas être supprimé afin de préserver l'historique."
+        message: "Ce produit possède déjà des ventes ou des commandes. Il ne peut pas être supprimé afin de préserver l'historique."
       }, 409);
     }
 
